@@ -21,7 +21,8 @@ public sealed class WorldSnapshot
 
     // Not thread-safe, which is fine: the seeders run on the game thread.
     private readonly ZipArchive? _seed;
-    private readonly Dictionary<FullCellId, string> _fileByCell = [];
+    // Seed data has no dimension: a cell's file is the same in every one
+    private readonly Dictionary<(AreaId Area, CellId Cell), string> _fileByCell = [];
     private readonly Dictionary<uint, LeveledItemRecord> _leveledItemListById = [];
     private readonly List<ItemValueRecord> _itemValues = [];
     private readonly List<NpcTemplateRecord> _npcTemplates = [];
@@ -59,7 +60,7 @@ public sealed class WorldSnapshot
             foreach (var cell in area.Cells)
             {
                 var cellId = area.IsInterior ? OblivionCellIds.Interior : OblivionCellIds.Exterior(cell.X!.Value, cell.Y!.Value);
-                _fileByCell.Add(new FullCellId(areaId, cellId), cell.File);
+                _fileByCell.Add((areaId, cellId), cell.File);
             }
         }
 
@@ -106,7 +107,7 @@ public sealed class WorldSnapshot
 
     public bool TryLoadCell(FullCellId cellId, out CellFileRecord cell)
     {
-        if (!_fileByCell.TryGetValue(cellId, out var file))
+        if (!_fileByCell.TryGetValue((cellId.AreaId, cellId.CellId), out var file))
         {
             cell = default;
             return false;
