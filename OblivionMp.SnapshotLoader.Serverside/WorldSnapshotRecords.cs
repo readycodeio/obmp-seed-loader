@@ -45,6 +45,7 @@ public struct RefRecord
     public bool? Persistent;
     public int? LevelModifier;
     public LockRecord? Lock;
+    public bool? LowProcess;
     public OwnerRecord? Owner;
     public TeleportRecord? Teleport;
     public bool? IsOpenByDefault;
@@ -143,14 +144,4 @@ public struct LeveledItemEntryRecord
     public uint ItemId;
     [JsonConverter(typeof(JsonStringEnumConverter<FormType>))]
     public FormType? Kind;
-}
-
-public struct DoorSchedulesFileRecord
-{
-    public List<DoorScheduleRecord> Doors;
-}
-
-public struct DoorScheduleRecord
-{
-    public uint RefId;
 }
