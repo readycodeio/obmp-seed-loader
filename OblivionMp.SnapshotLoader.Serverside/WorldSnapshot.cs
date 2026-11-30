@@ -93,8 +93,8 @@ public sealed class WorldSnapshot
     /// <summary>The ref ids the game keeps running while the player is elsewhere, or none without a seed.</summary>
     public IReadOnlyList<uint> LowProcessRefs => _lowProcessRefs;
 
-    /// <summary>Every cell the seed has a file for, or none without a seed.</summary>
-    public IReadOnlyCollection<FullCellId> Cells => _fileByCell.Keys;
+    /// <summary>Every cell the seed has a file for, in no dimension, or none without a seed.</summary>
+    public IReadOnlyCollection<(AreaId Area, CellId Cell)> Cells => _fileByCell.Keys;
 
     public IReadOnlyList<ItemValueRecord> ItemValues => _itemValues;
 

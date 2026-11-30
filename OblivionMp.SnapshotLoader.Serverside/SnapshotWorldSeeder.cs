@@ -40,8 +40,10 @@ public sealed partial class SnapshotWorldSeeder(WorldSnapshot snapshot, Snapshot
     private void SeedPersistentRefs()
     {
         var seeded = 0;
-        foreach (var cellId in snapshot.Cells)
+        // The world's own persistent refs are the main dimension's
+        foreach (var (area, cell) in snapshot.Cells)
         {
+            var cellId = new FullCellId(DimensionId.Main, area, cell);
             if (!snapshot.TryLoadCell(cellId, out var file))
                 throw new InvalidOperationException($"The seed lists cell {cellId} and has no file for it.");
 
