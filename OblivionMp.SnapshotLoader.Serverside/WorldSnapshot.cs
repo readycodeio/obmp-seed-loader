@@ -27,7 +27,7 @@ public sealed class WorldSnapshot
     private readonly List<ItemValueRecord> _itemValues = [];
     private readonly List<NpcTemplateRecord> _npcTemplates = [];
     private readonly HashSet<uint> _persistentActors = [];
-    private readonly List<uint> _lowProcessRefs = [];
+    private readonly List<(uint RefId, AreaId Area)> _lowProcessRefs = [];
     private readonly List<string> _loadOrder = [];
 
     public WorldSnapshot(ILogger logger, SeedSettings settings)
@@ -72,7 +72,7 @@ public sealed class WorldSnapshot
         _loadOrder.AddRange(index.LoadOrder);
 
         // An actor walks, so the cell that reports it need not be the cell the seed places it in
-        foreach (var file in _fileByCell.Values)
+        foreach (var ((areaId, _), file) in _fileByCell)
         {
             foreach (var reference in Read(file, WorldSnapshotJsonContext.Default.CellFileRecord).References)
             {
@@ -80,7 +80,7 @@ public sealed class WorldSnapshot
                     _persistentActors.Add(reference.RefId);
 
                 if (reference.LowProcess == true)
-                    _lowProcessRefs.Add(reference.RefId);
+                    _lowProcessRefs.Add((reference.RefId, areaId));
             }
         }
 
@@ -90,8 +90,11 @@ public sealed class WorldSnapshot
     /// <summary>The ref ids of the npcs and creatures the game keeps in memory wherever they are, or none without a seed.</summary>
     public IReadOnlySet<uint> PersistentActors => _persistentActors;
 
-    /// <summary>The ref ids the game keeps running while the player is elsewhere, or none without a seed.</summary>
-    public IReadOnlyList<uint> LowProcessRefs => _lowProcessRefs;
+    /// <summary>
+    /// The ref ids the game keeps running while the player is elsewhere, with the area of the cell the seed places each
+    /// in, or none without a seed.
+    /// </summary>
+    public IReadOnlyList<(uint RefId, AreaId Area)> LowProcessRefs => _lowProcessRefs;
 
     /// <summary>Every cell the seed has a file for, in no dimension, or none without a seed.</summary>
     public IReadOnlyCollection<(AreaId Area, CellId Cell)> Cells => _fileByCell.Keys;

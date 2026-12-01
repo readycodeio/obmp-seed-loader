@@ -12,8 +12,9 @@ namespace OblivionMp.SnapshotLoader.Serverside;
 
 /// <summary>
 /// Fills a new dimension that seeds, the main one included, from the world snapshot: a low process entity for every ref
-/// the game keeps running, in the dimension's scope so every player of the dimension holds it, and every persistent ref
-/// of the areas the dimension covers as a resident of its cell. A dimension loaded from the save already has them.
+/// the game keeps running in the areas the dimension covers, in the dimension's scope so every player of the dimension
+/// holds it, and every persistent ref of those areas as a resident of its cell. A dimension loaded from the save already
+/// has them.
 /// </summary>
 [Service]
 public sealed partial class SnapshotDimensionSeeder(
@@ -30,14 +31,22 @@ public sealed partial class SnapshotDimensionSeeder(
         SeedPersistentRefs(dimension.Id);
     }
 
-    // Every one, also for a dimension that covers a few areas: the game runs them wherever its player stands
+    // Those the seed places in an area the dimension covers. The doors, containers and variables one acts on in another
+    // area are another dimension's, so its changes there would have nothing to land on.
     private void SeedLowProcesses(Dimension dimension)
     {
         var scope = Scope.Of(dimension);
-        foreach (var refId in snapshot.LowProcessRefs)
-            entities.Create<NpcLowProcess>(scope).RefId = refId;
+        var seeded = 0;
+        foreach (var (refId, area) in snapshot.LowProcessRefs)
+        {
+            if (dimensions.ResolveArea(dimension.Id, area).Dimension != dimension.Id)
+                continue;
 
-        logger.LogInformation("Seeded {Count} low process refs in {Dimension}", snapshot.LowProcessRefs.Count, dimension.Id);
+            entities.Create<NpcLowProcess>(scope).RefId = refId;
+            seeded++;
+        }
+
+        logger.LogInformation("Seeded {Count} of {Total} low process refs in {Dimension}", seeded, snapshot.LowProcessRefs.Count, dimension.Id);
     }
 
     // A script or another cell can name a persistent ref whether or not anyone has been to its cell. An area the
