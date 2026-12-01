@@ -21,12 +21,13 @@ public sealed class WorldSnapshot
 
     // Not thread-safe, which is fine: the seeders run on the game thread.
     private readonly ZipArchive? _seed;
-    private readonly Dictionary<FullCellId, string> _fileByCell = [];
+    // Seed data has no dimension: a cell's file is the same in every one
+    private readonly Dictionary<(AreaId Area, CellId Cell), string> _fileByCell = [];
     private readonly Dictionary<uint, LeveledItemRecord> _leveledItemListById = [];
     private readonly List<ItemValueRecord> _itemValues = [];
     private readonly List<NpcTemplateRecord> _npcTemplates = [];
     private readonly HashSet<uint> _persistentActors = [];
-    private readonly List<uint> _lowProcessRefs = [];
+    private readonly List<(uint RefId, AreaId Area)> _lowProcessRefs = [];
     private readonly List<string> _loadOrder = [];
 
     public WorldSnapshot(ILogger logger, SeedSettings settings)
@@ -59,7 +60,7 @@ public sealed class WorldSnapshot
             foreach (var cell in area.Cells)
             {
                 var cellId = area.IsInterior ? OblivionCellIds.Interior : OblivionCellIds.Exterior(cell.X!.Value, cell.Y!.Value);
-                _fileByCell.Add(new FullCellId(areaId, cellId), cell.File);
+                _fileByCell.Add((areaId, cellId), cell.File);
             }
         }
 
@@ -71,7 +72,7 @@ public sealed class WorldSnapshot
         _loadOrder.AddRange(index.LoadOrder);
 
         // An actor walks, so the cell that reports it need not be the cell the seed places it in
-        foreach (var file in _fileByCell.Values)
+        foreach (var ((areaId, _), file) in _fileByCell)
         {
             foreach (var reference in Read(file, WorldSnapshotJsonContext.Default.CellFileRecord).References)
             {
@@ -79,7 +80,7 @@ public sealed class WorldSnapshot
                     _persistentActors.Add(reference.RefId);
 
                 if (reference.LowProcess == true)
-                    _lowProcessRefs.Add(reference.RefId);
+                    _lowProcessRefs.Add((reference.RefId, areaId));
             }
         }
 
@@ -89,11 +90,14 @@ public sealed class WorldSnapshot
     /// <summary>The ref ids of the npcs and creatures the game keeps in memory wherever they are, or none without a seed.</summary>
     public IReadOnlySet<uint> PersistentActors => _persistentActors;
 
-    /// <summary>The ref ids the game keeps running while the player is elsewhere, or none without a seed.</summary>
-    public IReadOnlyList<uint> LowProcessRefs => _lowProcessRefs;
+    /// <summary>
+    /// The ref ids the game keeps running while the player is elsewhere, with the area of the cell the seed places each
+    /// in, or none without a seed.
+    /// </summary>
+    public IReadOnlyList<(uint RefId, AreaId Area)> LowProcessRefs => _lowProcessRefs;
 
-    /// <summary>Every cell the seed has a file for, or none without a seed.</summary>
-    public IReadOnlyCollection<FullCellId> Cells => _fileByCell.Keys;
+    /// <summary>Every cell the seed has a file for, in no dimension, or none without a seed.</summary>
+    public IReadOnlyCollection<(AreaId Area, CellId Cell)> Cells => _fileByCell.Keys;
 
     public IReadOnlyList<ItemValueRecord> ItemValues => _itemValues;
 
@@ -106,7 +110,7 @@ public sealed class WorldSnapshot
 
     public bool TryLoadCell(FullCellId cellId, out CellFileRecord cell)
     {
-        if (!_fileByCell.TryGetValue(cellId, out var file))
+        if (!_fileByCell.TryGetValue((cellId.AreaId, cellId.CellId), out var file))
         {
             cell = default;
             return false;
