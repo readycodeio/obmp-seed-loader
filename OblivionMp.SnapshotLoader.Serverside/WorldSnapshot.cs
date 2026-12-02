@@ -27,7 +27,7 @@ public sealed class WorldSnapshot
     private readonly List<ItemValueRecord> _itemValues = [];
     private readonly List<NpcTemplateRecord> _npcTemplates = [];
     private readonly HashSet<uint> _persistentActors = [];
-    private readonly List<(uint RefId, AreaId Area)> _lowProcessRefs = [];
+    private readonly List<(uint RefId, uint BaseId, AreaId Area)> _lowProcessRefs = [];
     private readonly List<string> _loadOrder = [];
 
     public WorldSnapshot(ILogger logger, SeedSettings settings)
@@ -80,7 +80,7 @@ public sealed class WorldSnapshot
                     _persistentActors.Add(reference.RefId);
 
                 if (reference.LowProcess == true)
-                    _lowProcessRefs.Add((reference.RefId, areaId));
+                    _lowProcessRefs.Add((reference.RefId, reference.BaseId, areaId));
             }
         }
 
@@ -91,10 +91,10 @@ public sealed class WorldSnapshot
     public IReadOnlySet<uint> PersistentActors => _persistentActors;
 
     /// <summary>
-    /// The ref ids the game keeps running while the player is elsewhere, with the area of the cell the seed places each
-    /// in, or none without a seed.
+    /// The ref ids the game keeps running while the player is elsewhere, with their base forms and the area of the cell
+    /// the seed places each in, or none without a seed.
     /// </summary>
-    public IReadOnlyList<(uint RefId, AreaId Area)> LowProcessRefs => _lowProcessRefs;
+    public IReadOnlyList<(uint RefId, uint BaseId, AreaId Area)> LowProcessRefs => _lowProcessRefs;
 
     /// <summary>Every cell the seed has a file for, in no dimension, or none without a seed.</summary>
     public IReadOnlyCollection<(AreaId Area, CellId Cell)> Cells => _fileByCell.Keys;
