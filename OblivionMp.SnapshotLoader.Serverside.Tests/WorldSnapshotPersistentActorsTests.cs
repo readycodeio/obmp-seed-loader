@@ -68,7 +68,7 @@ public sealed class WorldSnapshotPersistentActorsTests : IDisposable
 
         var snapshot = new WorldSnapshot(NullLogger.Instance, new SeedSettings(_contentFolder));
 
-        Assert.Equal([10u, 12u], snapshot.LowProcessRefs.Select(lowProcess => lowProcess.RefId).Order());
+        Assert.Equal([(10u, 1u), (12u, 3u)], snapshot.LowProcessRefs.Select(lowProcess => (lowProcess.RefId, lowProcess.BaseId)).Order());
     }
 
     [Fact]

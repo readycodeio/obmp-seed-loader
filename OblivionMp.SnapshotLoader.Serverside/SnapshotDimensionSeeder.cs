@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using OblivionMP.SDK.Common.Archetypes;
 using ReadyM.Api.Idents;
+using ReadyM.Relay.Common.Oblivion;
 using ReadyM.SDK.Archetypes;
 using ReadyM.SDK.Archetypes.Core;
 using ReadyM.SDK.Attributes;
@@ -37,12 +38,14 @@ public sealed partial class SnapshotDimensionSeeder(
     {
         var scope = Scope.Of(dimension);
         var seeded = 0;
-        foreach (var (refId, area) in snapshot.LowProcessRefs)
+        foreach (var (refId, baseId, area) in snapshot.LowProcessRefs)
         {
             if (dimensions.ResolveArea(dimension.Id, area).Dimension != dimension.Id)
                 continue;
 
-            entities.Create<NpcLowProcess>(scope).RefId = refId;
+            var lowProcess = entities.Create<NpcLowProcess>(scope);
+            lowProcess.RefId = refId;
+            lowProcess.BaseId = new FormId(baseId);
             seeded++;
         }
 
