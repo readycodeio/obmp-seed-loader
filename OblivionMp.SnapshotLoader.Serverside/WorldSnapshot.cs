@@ -28,6 +28,7 @@ public sealed class WorldSnapshot
     private readonly List<NpcTemplateRecord> _npcTemplates = [];
     private readonly HashSet<uint> _persistentActors = [];
     private readonly List<(uint RefId, uint BaseId, AreaId Area)> _lowProcessRefs = [];
+    private readonly List<(AreaId Area, CellId Cell, RefRecord Reference)> _persistentRefsByCell = [];
     private readonly List<string> _loadOrder = [];
 
     public WorldSnapshot(ILogger logger, SeedSettings settings)
@@ -72,10 +73,14 @@ public sealed class WorldSnapshot
         _loadOrder.AddRange(index.LoadOrder);
 
         // An actor walks, so the cell that reports it need not be the cell the seed places it in
-        foreach (var ((areaId, _), file) in _fileByCell)
+        foreach (var ((areaId, cellId), file) in _fileByCell)
         {
             foreach (var reference in Read(file, WorldSnapshotJsonContext.Default.CellFileRecord).References)
             {
+                // Kept with its cell, so a dimension seeds it without reading the cells again
+                if (reference.Persistent == true)
+                    _persistentRefsByCell.Add((areaId, cellId, reference));
+
                 if (reference.Persistent == true && reference.BaseType is FormType.NPC or FormType.Creature)
                     _persistentActors.Add(reference.RefId);
 
@@ -96,8 +101,8 @@ public sealed class WorldSnapshot
     /// </summary>
     public IReadOnlyList<(uint RefId, uint BaseId, AreaId Area)> LowProcessRefs => _lowProcessRefs;
 
-    /// <summary>Every cell the seed has a file for, in no dimension, or none without a seed.</summary>
-    public IReadOnlyCollection<(AreaId Area, CellId Cell)> Cells => _fileByCell.Keys;
+    /// <summary>Every persistent reference with the cell the seed places it in, in no dimension, or none without a seed.</summary>
+    public IReadOnlyList<(AreaId Area, CellId Cell, RefRecord Reference)> PersistentRefsByCell => _persistentRefsByCell;
 
     public IReadOnlyList<ItemValueRecord> ItemValues => _itemValues;
 

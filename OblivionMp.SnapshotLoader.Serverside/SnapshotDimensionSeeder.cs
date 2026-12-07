@@ -57,23 +57,17 @@ public sealed partial class SnapshotDimensionSeeder(
     private void SeedPersistentRefs(DimensionId dimension)
     {
         var seeded = 0;
-        foreach (var (area, cell) in snapshot.Cells)
+        foreach (var (area, cell, reference) in snapshot.PersistentRefsByCell)
         {
-            if (dimensions.ResolveArea(dimension, area).Dimension != dimension)
+            if (dimensions.ResolveArea(dimension, area).Dimension != dimension || !SnapshotEntitySeeder.IsSeeded(reference))
                 continue;
 
             var cellId = new FullCellId(dimension, area, cell);
-            if (!snapshot.TryLoadCell(cellId, out var file))
-                throw new InvalidOperationException($"The seed lists cell {cellId} and has no file for it.");
+            if (!entitySeeder.TrySeed(reference, cellId, null, out var entity))
+                continue;
 
-            foreach (var reference in file.References)
-            {
-                if (reference.Persistent != true || !SnapshotEntitySeeder.IsSeeded(reference) || !entitySeeder.TrySeed(reference, cellId, null, out var entity))
-                    continue;
-
-                entities.MakeResident(entity, cellId);
-                seeded++;
-            }
+            entities.MakeResident(entity, cellId);
+            seeded++;
         }
 
         logger.LogInformation("Seeded {Count} persistent refs in {Dimension} as residents of their cells", seeded, dimension);
