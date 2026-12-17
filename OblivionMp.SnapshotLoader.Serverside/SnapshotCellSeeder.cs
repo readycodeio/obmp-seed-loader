@@ -7,10 +7,10 @@ using ReadyM.SDK.Server.Seeding;
 namespace OblivionMp.SnapshotLoader.Serverside;
 
 /// <summary>
-/// Fills a new cell from the world snapshot: furniture, containers, plants and items. The server calls it only for a
-/// cell with no save, so nothing of the cell exists yet. No player is in it: what it creates is the server's until the
-/// first player enters, and containers are rolled at that player's level by <c>CellRespawnSystem</c>, which also marks
-/// the cell seeded. The cell's persistent refs are not its content: <see cref="SnapshotWorldSeeder"/> made them with
+/// Fills a new cell from the world snapshot: furniture, containers, plants, items, and the npcs and creatures that
+/// stay where the game placed them. The server calls it only for a cell with no save, so nothing of the cell exists
+/// yet. No player is in it: what it creates is the server's until the first player enters, and containers and actors
+/// are rolled at the session's level by <c>CellRespawnSystem</c>, which also marks the cell seeded. The cell's persistent refs are not its content: <see cref="SnapshotWorldSeeder"/> made them with
 /// the world.
 /// </summary>
 [Service]
@@ -28,6 +28,7 @@ public sealed partial class SnapshotCellSeeder(WorldSnapshot snapshot, SnapshotE
         var flora = 0;
         var doors = 0;
         var activators = 0;
+        var actors = 0;
         var items = 0;
         foreach (var reference in file.References)
         {
@@ -51,13 +52,17 @@ public sealed partial class SnapshotCellSeeder(WorldSnapshot snapshot, SnapshotE
                 case FormType.Activator:
                     activators++;
                     break;
+                case FormType.NPC:
+                case FormType.Creature:
+                    actors++;
+                    break;
                 default:
                     items++;
                     break;
             }
         }
 
-        if (furniture + containers + flora + doors + activators + items > 0)
-            logger.LogInformation("Seeded {Furniture} furniture, {Containers} containers, {Flora} plants, {Doors} doors, {Activators} activators and {Items} items in {Cell}", furniture, containers, flora, doors, activators, items, cellId);
+        if (furniture + containers + flora + doors + activators + actors + items > 0)
+            logger.LogInformation("Seeded {Furniture} furniture, {Containers} containers, {Flora} plants, {Doors} doors, {Activators} activators, {Actors} actors and {Items} items in {Cell}", furniture, containers, flora, doors, activators, actors, items, cellId);
     }
 }

@@ -36,6 +36,7 @@ public sealed class WorldSnapshotPersistentActorsTests : IDisposable
                     {"RefId":21,"BaseId":3,"BaseType":"Creature","Persistent":false}]}
                 """,
             ["leveled-items.json"] = """{"Lists":[]}""",
+            ["leveled-creatures.json"] = """{"Lists":[]}""",
             ["item-values.json"] = """{"Items":[]}""",
             ["npc-templates.json"] = """{"Npcs":[]}""",
         });
@@ -62,6 +63,7 @@ public sealed class WorldSnapshotPersistentActorsTests : IDisposable
                     {"RefId":13,"BaseId":2,"BaseType":"Door","Persistent":true}]}
                 """,
             ["leveled-items.json"] = """{"Lists":[]}""",
+            ["leveled-creatures.json"] = """{"Lists":[]}""",
             ["item-values.json"] = """{"Items":[]}""",
             ["npc-templates.json"] = """{"Npcs":[]}""",
         });

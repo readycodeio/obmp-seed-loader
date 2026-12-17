@@ -12,9 +12,9 @@ using ReadyM.SDK.Server.Seeding;
 namespace OblivionMp.SnapshotLoader.Serverside;
 
 /// <summary>
-/// Fills a new World from the world snapshot: the item values trade checks against, and the npc templates inventories
-/// are rolled from, both Global. A World loaded from the save already has them. The low process and persistent refs
-/// are each dimension's (<see cref="SnapshotDimensionSeeder"/>).
+/// Fills a new World from the world snapshot: the item values trade checks against, the npc templates inventories
+/// are rolled from, and the leveled creature spawn points with their lists, all Global. A World loaded from the save
+/// already has them. The low process and persistent refs are each dimension's (<see cref="SnapshotDimensionSeeder"/>).
 /// </summary>
 [Service]
 public sealed partial class SnapshotWorldSeeder(WorldSnapshot snapshot, IEntities entities, ILogger logger)
@@ -24,6 +24,7 @@ public sealed partial class SnapshotWorldSeeder(WorldSnapshot snapshot, IEntitie
     {
         SeedItemValues();
         SeedNpcTemplates();
+        SeedSpawners();
     }
 
     private void SeedItemValues()
@@ -67,5 +68,29 @@ public sealed partial class SnapshotWorldSeeder(WorldSnapshot snapshot, IEntitie
         }
 
         logger.LogInformation("Seeded {Count} npc templates", snapshot.NpcTemplates.Count);
+    }
+
+    // A spawner is shared by every dimension, each cell copy keeps what it has spawned from it
+    private void SeedSpawners()
+    {
+        var listIds = new HashSet<uint>();
+        foreach (var (area, cellKind, cellX, cellY, reference) in snapshot.SpawnPoints)
+        {
+            var spawner = entities.Create<Spawner>();
+            spawner.RefId = reference.RefId;
+            spawner.BaseId = new FormId(reference.BaseId);
+            spawner.Position = TesUnrealSpace.ToUnrealLocation(new(reference.Position.X, reference.Position.Y, reference.Position.Z));
+            spawner.Rotation = TesUnrealSpace.ToUnrealYawDegrees(reference.Rotation.Z);
+            spawner.Area = area;
+            spawner.ParentCellKind = cellKind;
+            spawner.ParentCellX = cellX;
+            spawner.ParentCellY = cellY;
+            spawner.LevelOffset = reference.LevelOffset ?? 0;
+            spawner.IsDisabled = reference.InitiallyDisabled == true;
+            if (listIds.Add(reference.BaseId))
+                LeveledListSeeding.EnsureCreatureList(snapshot, entities, logger, reference.BaseId);
+        }
+
+        logger.LogInformation("Seeded {Count} spawn points with {Lists} leveled creature lists", snapshot.SpawnPoints.Count, listIds.Count);
     }
 }

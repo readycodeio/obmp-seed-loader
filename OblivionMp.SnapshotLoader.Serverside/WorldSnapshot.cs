@@ -10,12 +10,13 @@ namespace OblivionMp.SnapshotLoader.Serverside;
 
 public sealed class WorldSnapshot
 {
-    public const int SchemaVersion = 11;
+    public const int SchemaVersion = 12;
 
     private const string SeedFileName = "seed.zip";
     private const string WorldFolder = "world";
     private const string IndexFileName = "index.json";
     private const string LeveledItemsFileName = "leveled-items.json";
+    private const string LeveledCreaturesFileName = "leveled-creatures.json";
     private const string ItemValuesFileName = "item-values.json";
     private const string NpcTemplatesFileName = "npc-templates.json";
 
@@ -24,11 +25,13 @@ public sealed class WorldSnapshot
     // Seed data has no dimension: a cell's file is the same in every one
     private readonly Dictionary<(AreaId Area, CellId Cell), string> _fileByCell = [];
     private readonly Dictionary<uint, LeveledItemRecord> _leveledItemListById = [];
+    private readonly Dictionary<uint, LeveledCreatureRecord> _leveledCreatureListById = [];
     private readonly List<ItemValueRecord> _itemValues = [];
     private readonly List<NpcTemplateRecord> _npcTemplates = [];
     private readonly HashSet<uint> _persistentActors = [];
     private readonly List<(uint RefId, uint BaseId, AreaId Area)> _lowProcessRefs = [];
     private readonly List<(AreaId Area, CellId Cell, RefRecord Reference)> _persistentRefsByCell = [];
+    private readonly List<(AreaId Area, ParentCellKind CellKind, int CellX, int CellY, RefRecord Reference)> _spawnPoints = [];
     private readonly List<string> _loadOrder = [];
 
     public WorldSnapshot(ILogger logger, SeedSettings settings)
@@ -68,28 +71,43 @@ public sealed class WorldSnapshot
         foreach (var list in Read(LeveledItemsFileName, WorldSnapshotJsonContext.Default.LeveledItemsFileRecord).Lists)
             _leveledItemListById.Add(list.Id, list);
 
+        foreach (var list in Read(LeveledCreaturesFileName, WorldSnapshotJsonContext.Default.LeveledCreaturesFileRecord).Lists)
+            _leveledCreatureListById.Add(list.Id, list);
+
         _itemValues.AddRange(Read(ItemValuesFileName, WorldSnapshotJsonContext.Default.ItemValuesFileRecord).Items);
         _npcTemplates.AddRange(Read(NpcTemplatesFileName, WorldSnapshotJsonContext.Default.NpcTemplatesFileRecord).Npcs);
         _loadOrder.AddRange(index.LoadOrder);
 
-        // An actor walks, so the cell that reports it need not be the cell the seed places it in
-        foreach (var ((areaId, cellId), file) in _fileByCell)
+        foreach (var area in index.Areas)
         {
-            foreach (var reference in Read(file, WorldSnapshotJsonContext.Default.CellFileRecord).References)
-            {
-                // Kept with its cell, so a dimension seeds it without reading the cells again
-                if (reference.Persistent == true)
-                    _persistentRefsByCell.Add((areaId, cellId, reference));
-
-                if (reference.Persistent == true && reference.BaseType is FormType.NPC or FormType.Creature)
-                    _persistentActors.Add(reference.RefId);
-
-                if (reference.LowProcess == true)
-                    _lowProcessRefs.Add((reference.RefId, reference.BaseId, areaId));
-            }
+            var areaId = new AreaId(area.AreaId);
+            foreach (var cell in area.Cells)
+                ReadCell(areaId, area.IsInterior, cell);
         }
 
-        logger.LogInformation("Seed with {Areas} areas, {Cells} cells, {Actors} persistent actors, {Lists} leveled item lists, {Values} item values and {Npcs} npc templates, load order {LoadOrder}", index.Areas.Count, _fileByCell.Count, _persistentActors.Count, _leveledItemListById.Count, _itemValues.Count, _npcTemplates.Count, string.Join(", ", index.LoadOrder));
+        logger.LogInformation("Seed with {Areas} areas, {Cells} cells, {Actors} persistent actors, {SpawnPoints} spawn points, {Lists} leveled item lists, {CreatureLists} leveled creature lists, {Values} item values and {Npcs} npc templates, load order {LoadOrder}", index.Areas.Count, _fileByCell.Count, _persistentActors.Count, _spawnPoints.Count, _leveledItemListById.Count, _leveledCreatureListById.Count, _itemValues.Count, _npcTemplates.Count, string.Join(", ", index.LoadOrder));
+    }
+
+    // An actor walks, so the cell that reports it need not be the cell the seed places it in
+    private void ReadCell(AreaId areaId, bool isInterior, CellIndexRecord cell)
+    {
+        var cellId = isInterior ? OblivionCellIds.Interior : OblivionCellIds.Exterior(cell.X!.Value, cell.Y!.Value);
+        var cellKind = isInterior ? ParentCellKind.Interior : ParentCellKind.Exterior;
+        foreach (var reference in Read(cell.File, WorldSnapshotJsonContext.Default.CellFileRecord).References)
+        {
+            // Kept with its cell, so a dimension seeds it without reading the cells again
+            if (reference.Persistent == true)
+                _persistentRefsByCell.Add((areaId, cellId, reference));
+
+            if (reference.Persistent == true && reference.BaseType is FormType.NPC or FormType.Creature)
+                _persistentActors.Add(reference.RefId);
+
+            if (reference.LowProcess == true)
+                _lowProcessRefs.Add((reference.RefId, reference.BaseId, areaId));
+
+            if (reference.BaseType == FormType.LeveledCreature)
+                _spawnPoints.Add((areaId, cellKind, cell.X ?? 0, cell.Y ?? 0, reference));
+        }
     }
 
     /// <summary>The ref ids of the npcs and creatures the game keeps in memory wherever they are, or none without a seed.</summary>
@@ -104,6 +122,12 @@ public sealed class WorldSnapshot
     /// <summary>Every persistent reference with the cell the seed places it in, in no dimension, or none without a seed.</summary>
     public IReadOnlyList<(AreaId Area, CellId Cell, RefRecord Reference)> PersistentRefsByCell => _persistentRefsByCell;
 
+    /// <summary>
+    /// Every leveled creature spawn point with the area and the cell the seed places it in, an interior being a cell
+    /// at 0, 0, or none without a seed.
+    /// </summary>
+    public IReadOnlyList<(AreaId Area, ParentCellKind CellKind, int CellX, int CellY, RefRecord Reference)> SpawnPoints => _spawnPoints;
+
     public IReadOnlyList<ItemValueRecord> ItemValues => _itemValues;
 
     public IReadOnlyList<NpcTemplateRecord> NpcTemplates => _npcTemplates;
@@ -112,6 +136,8 @@ public sealed class WorldSnapshot
     public IReadOnlyList<string> LoadOrder => _loadOrder;
 
     public bool TryGetLeveledItemList(uint id, out LeveledItemRecord list) => _leveledItemListById.TryGetValue(id, out list);
+
+    public bool TryGetLeveledCreatureList(uint id, out LeveledCreatureRecord list) => _leveledCreatureListById.TryGetValue(id, out list);
 
     public bool TryLoadCell(FullCellId cellId, out CellFileRecord cell)
     {

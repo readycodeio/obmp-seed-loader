@@ -44,6 +44,7 @@ public struct RefRecord
     public bool? InitiallyDisabled;
     public bool? Persistent;
     public int? LevelModifier;
+    public int? LevelOffset;
     public LockRecord? Lock;
     public bool? LowProcess;
     public OwnerRecord? Owner;
@@ -142,6 +143,31 @@ public struct LeveledItemEntryRecord
     public ushort Level;
     public ushort Count;
     public uint ItemId;
+    [JsonConverter(typeof(JsonStringEnumConverter<FormType>))]
+    public FormType? Kind;
+}
+
+public struct LeveledCreaturesFileRecord
+{
+    public List<LeveledCreatureRecord> Lists;
+}
+
+public struct LeveledCreatureRecord
+{
+    public uint Id;
+    public string? EditorId;
+    public byte ChanceNone;
+    public bool CalcAllLevels;
+    public bool CalcEachCount;
+    public uint? TemplateId;
+    public List<LeveledCreatureEntryRecord> Entries;
+}
+
+public struct LeveledCreatureEntryRecord
+{
+    public ushort Level;
+    public ushort Count;
+    public uint CreatureId;
     [JsonConverter(typeof(JsonStringEnumConverter<FormType>))]
     public FormType? Kind;
 }
