@@ -23,8 +23,8 @@ public sealed class SnapshotEntitySeeder(WorldSnapshot snapshot, IEntities entit
     public static bool IsSeeded(RefRecord reference) => SeededFormTypes.IsSeeded(reference.BaseType);
 
     /// <summary>
-    /// False for a ref that gets no entity here: a plant that gives no ingredient, an actor the game moves while nobody
-    /// is near it, and a spawn point, which the world seeds.
+    /// False for a ref that gets no entity here: a plant that gives no ingredient, and a spawn point, which the world
+    /// seeds.
     /// </summary>
     public bool TrySeed(RefRecord reference, FullCellId cellId, Cell? cell, out EntityHandle entity)
     {
@@ -32,13 +32,6 @@ public sealed class SnapshotEntitySeeder(WorldSnapshot snapshot, IEntities entit
         {
             case FormType.NPC:
             case FormType.Creature:
-                // The seed has where the game first places it, which the game has long left behind
-                if (reference.LowProcess == true)
-                {
-                    entity = default;
-                    return false;
-                }
-
                 entity = EntityHandle.Of(Create<Npc>(cell));
                 SetPlaced(entity, reference);
                 return true;

@@ -28,7 +28,6 @@ public sealed class WorldSnapshot
     private readonly Dictionary<uint, LeveledCreatureRecord> _leveledCreatureListById = [];
     private readonly List<ItemValueRecord> _itemValues = [];
     private readonly List<NpcTemplateRecord> _npcTemplates = [];
-    private readonly HashSet<uint> _persistentActors = [];
     private readonly List<(uint RefId, uint BaseId, AreaId Area)> _lowProcessRefs = [];
     private readonly List<(AreaId Area, CellId Cell, RefRecord Reference)> _persistentRefsByCell = [];
     private readonly List<(AreaId Area, ParentCellKind CellKind, int CellX, int CellY, RefRecord Reference)> _spawnPoints = [];
@@ -85,10 +84,9 @@ public sealed class WorldSnapshot
                 ReadCell(areaId, area.IsInterior, cell);
         }
 
-        logger.LogInformation("Seed with {Areas} areas, {Cells} cells, {Actors} persistent actors, {SpawnPoints} spawn points, {Lists} leveled item lists, {CreatureLists} leveled creature lists, {Values} item values and {Npcs} npc templates, load order {LoadOrder}", index.Areas.Count, _fileByCell.Count, _persistentActors.Count, _spawnPoints.Count, _leveledItemListById.Count, _leveledCreatureListById.Count, _itemValues.Count, _npcTemplates.Count, string.Join(", ", index.LoadOrder));
+        logger.LogInformation("Seed with {Areas} areas, {Cells} cells, {SpawnPoints} spawn points, {Lists} leveled item lists, {CreatureLists} leveled creature lists, {Values} item values and {Npcs} npc templates, load order {LoadOrder}", index.Areas.Count, _fileByCell.Count, _spawnPoints.Count, _leveledItemListById.Count, _leveledCreatureListById.Count, _itemValues.Count, _npcTemplates.Count, string.Join(", ", index.LoadOrder));
     }
 
-    // An actor walks, so the cell that reports it need not be the cell the seed places it in
     private void ReadCell(AreaId areaId, bool isInterior, CellIndexRecord cell)
     {
         var cellId = isInterior ? OblivionCellIds.Interior : OblivionCellIds.Exterior(cell.X!.Value, cell.Y!.Value);
@@ -99,9 +97,6 @@ public sealed class WorldSnapshot
             if (reference.Persistent == true)
                 _persistentRefsByCell.Add((areaId, cellId, reference));
 
-            if (reference.Persistent == true && reference.BaseType is FormType.NPC or FormType.Creature)
-                _persistentActors.Add(reference.RefId);
-
             if (reference.LowProcess == true)
                 _lowProcessRefs.Add((reference.RefId, reference.BaseId, areaId));
 
@@ -109,9 +104,6 @@ public sealed class WorldSnapshot
                 _spawnPoints.Add((areaId, cellKind, cell.X ?? 0, cell.Y ?? 0, reference));
         }
     }
-
-    /// <summary>The ref ids of the npcs and creatures the game keeps in memory wherever they are, or none without a seed.</summary>
-    public IReadOnlySet<uint> PersistentActors => _persistentActors;
 
     /// <summary>
     /// The ref ids the game keeps running while the player is elsewhere, with their base forms and the area of the cell

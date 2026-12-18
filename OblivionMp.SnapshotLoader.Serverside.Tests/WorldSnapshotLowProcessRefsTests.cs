@@ -5,46 +5,13 @@ using OblivionMp.SnapshotLoader.Serverside;
 namespace OblivionMp.SnapshotLoader.Serverside.Tests;
 
 /// <summary>
-/// The snapshot's persistent actors are the npcs and creatures marked persistent in any cell of the seed. A persistent
-/// ref of another kind, and an actor that is not persistent, are left out.
+/// The snapshot's low process refs are the ones the seed marks, and none without a seed.
 /// </summary>
-public sealed class WorldSnapshotPersistentActorsTests : IDisposable
+public sealed class WorldSnapshotLowProcessRefsTests : IDisposable
 {
     private readonly string _contentFolder = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
 
     public void Dispose() => Directory.Delete(_contentFolder, true);
-
-    [Fact]
-    public void Persistent_npcs_and_creatures_of_every_cell_are_listed()
-    {
-        WriteSeed(new()
-        {
-            ["index.json"] = $$"""
-                {"SchemaVersion":{{WorldSnapshot.SchemaVersion}},"LoadOrder":[],"Areas":[
-                    {"AreaId":"Tavern","IsInterior":true,"Cells":[{"File":"Tavern/interior.json"}]},
-                    {"AreaId":"Outside","IsInterior":false,"Cells":[{"X":1,"Y":2,"File":"Outside/1,2.json"}]}]}
-                """,
-            ["Tavern/interior.json"] = """
-                {"References":[
-                    {"RefId":10,"BaseId":1,"BaseType":"NPC","Persistent":true},
-                    {"RefId":11,"BaseId":1,"BaseType":"NPC"},
-                    {"RefId":12,"BaseId":2,"BaseType":"Door","Persistent":true}]}
-                """,
-            ["Outside/1,2.json"] = """
-                {"References":[
-                    {"RefId":20,"BaseId":3,"BaseType":"Creature","Persistent":true},
-                    {"RefId":21,"BaseId":3,"BaseType":"Creature","Persistent":false}]}
-                """,
-            ["leveled-items.json"] = """{"Lists":[]}""",
-            ["leveled-creatures.json"] = """{"Lists":[]}""",
-            ["item-values.json"] = """{"Items":[]}""",
-            ["npc-templates.json"] = """{"Npcs":[]}""",
-        });
-
-        var snapshot = new WorldSnapshot(NullLogger.Instance, new SeedSettings(_contentFolder));
-
-        Assert.Equal([10u, 20u], snapshot.PersistentActors.Order());
-    }
 
     [Fact]
     public void Low_process_refs_are_the_ones_the_seed_marks()
@@ -74,13 +41,13 @@ public sealed class WorldSnapshotPersistentActorsTests : IDisposable
     }
 
     [Fact]
-    public void No_seed_lists_no_persistent_actors()
+    public void No_seed_lists_no_low_process_refs()
     {
         Directory.CreateDirectory(_contentFolder);
 
         var snapshot = new WorldSnapshot(NullLogger.Instance, new SeedSettings(_contentFolder));
 
-        Assert.Empty(snapshot.PersistentActors);
+        Assert.Empty(snapshot.LowProcessRefs);
     }
 
     private void WriteSeed(Dictionary<string, string> files)
