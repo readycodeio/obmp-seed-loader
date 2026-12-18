@@ -1,5 +1,4 @@
 using System.IO.Compression;
-using Microsoft.Extensions.Logging.Abstractions;
 using OblivionMp.SnapshotLoader.Serverside;
 
 namespace OblivionMp.SnapshotLoader.Serverside.Tests;
@@ -40,7 +39,7 @@ public sealed class WorldSnapshotPersistentActorsTests : IDisposable
             ["npc-templates.json"] = """{"Npcs":[]}""",
         });
 
-        var snapshot = new WorldSnapshot(NullLogger.Instance, new SeedSettings(_contentFolder));
+        var snapshot = new WorldSnapshot(new FailOnErrorLogger(), new SeedSettings(_contentFolder));
 
         Assert.Equal([10u, 20u], snapshot.PersistentActors.Order());
     }
@@ -66,7 +65,7 @@ public sealed class WorldSnapshotPersistentActorsTests : IDisposable
             ["npc-templates.json"] = """{"Npcs":[]}""",
         });
 
-        var snapshot = new WorldSnapshot(NullLogger.Instance, new SeedSettings(_contentFolder));
+        var snapshot = new WorldSnapshot(new FailOnErrorLogger(), new SeedSettings(_contentFolder));
 
         Assert.Equal([(10u, 1u), (12u, 3u)], snapshot.LowProcessRefs.Select(lowProcess => (lowProcess.RefId, lowProcess.BaseId)).Order());
     }
@@ -76,7 +75,7 @@ public sealed class WorldSnapshotPersistentActorsTests : IDisposable
     {
         Directory.CreateDirectory(_contentFolder);
 
-        var snapshot = new WorldSnapshot(NullLogger.Instance, new SeedSettings(_contentFolder));
+        var snapshot = new WorldSnapshot(new FailOnErrorLogger(), new SeedSettings(_contentFolder));
 
         Assert.Empty(snapshot.PersistentActors);
     }
