@@ -19,6 +19,7 @@ namespace OblivionMp.SnapshotLoader.Serverside;
 public sealed class SnapshotEntitySeeder(WorldSnapshot snapshot, IEntities entities, ILogger logger)
 {
     private const float NoInstanceOverride = -1f;
+    private readonly HashSet<uint> _ensuredLists = [];
 
     public static bool IsSeeded(RefRecord reference) => SeededFormTypes.IsSeeded(reference.BaseType);
 
@@ -88,7 +89,8 @@ public sealed class SnapshotEntitySeeder(WorldSnapshot snapshot, IEntities entit
                 continue;
             }
 
-            if (kind == FormType.LeveledItem)
+            // The check for a known list walks every template, so a list this run has ensured is not checked again
+            if (kind == FormType.LeveledItem && _ensuredLists.Add(item.ItemId))
                 LeveledListSeeding.Ensure(snapshot, entities, logger, item.ItemId);
 
             template.AddItems(new BaseContainerItem(new FormId(item.ItemId), item.Count, kind));
