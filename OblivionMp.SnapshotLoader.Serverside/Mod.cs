@@ -4,9 +4,9 @@ using ReadyM.SDK.Attributes;
 namespace OblivionMp.SnapshotLoader.Serverside;
 
 [ModEntry]
-public sealed partial class Mod(IDependencyContainer services)
+public sealed partial class Mod
 {
-    private void Init()
+    private void Register(IDependencyRegistrar services)
     {
         // The seed is the content folder in this mod's server folder, wherever the mod is installed.
         services.RegisterSingleton(new SeedSettings(Path.Combine(ModDirectory, "content")));
