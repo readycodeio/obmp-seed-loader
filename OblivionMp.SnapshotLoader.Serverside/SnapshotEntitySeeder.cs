@@ -112,7 +112,7 @@ public sealed class SnapshotEntitySeeder(WorldSnapshot snapshot, IEntities entit
 
     private bool TryFindDoor(uint refId, out Door door)
     {
-        foreach (var candidate in entities.Query<Door>())
+        foreach (var candidate in entities.Query<Door>().Entities())
         {
             if (candidate.RefId == refId)
             {
