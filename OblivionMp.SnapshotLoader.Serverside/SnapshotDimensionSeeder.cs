@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using OblivionMP.SDK.Common.Archetypes;
+using OblivionMP.SDK.Serverside.Archetypes;
 using ReadyM.Api.Idents;
 using ReadyM.Relay.Common.Oblivion;
 using ReadyM.SDK.Archetypes;
@@ -14,8 +15,8 @@ namespace OblivionMp.SnapshotLoader.Serverside;
 /// <summary>
 /// Fills a new dimension that seeds, the main one included, from the world snapshot: a low process entity for every ref
 /// the game keeps running in the areas the dimension covers, in the dimension's scope so every player of the dimension
-/// holds it, and every persistent ref of those areas as a resident of its cell. A dimension loaded from the save already
-/// has them.
+/// holds it, every persistent ref of those areas as a resident of its cell, and their leveled creature spawn points. A
+/// dimension loaded from the save already has them.
 /// </summary>
 [Service]
 public sealed partial class SnapshotDimensionSeeder(
@@ -30,6 +31,34 @@ public sealed partial class SnapshotDimensionSeeder(
     {
         SeedLowProcesses(dimension);
         SeedPersistentRefs(dimension.Id);
+        SeedSpawners(dimension);
+    }
+
+    // A script enables and disables a spawn point in one dimension, so each dimension holds its own
+    private void SeedSpawners(Dimension dimension)
+    {
+        var scope = Scope.Of(dimension);
+        var seeded = 0;
+        foreach (var (area, cellKind, cellX, cellY, reference) in snapshot.SpawnPoints)
+        {
+            if (dimensions.ResolveArea(dimension.Id, area).Dimension != dimension.Id)
+                continue;
+
+            var spawner = entities.Create<Spawner>(scope);
+            spawner.RefId = reference.RefId;
+            spawner.BaseId = new FormId(reference.BaseId);
+            spawner.Position = TesUnrealSpace.ToUnrealLocation(new(reference.Position.X, reference.Position.Y, reference.Position.Z));
+            spawner.Rotation = TesUnrealSpace.ToUnrealYawDegrees(reference.Rotation.Z);
+            spawner.Area = area;
+            spawner.ParentCellKind = cellKind;
+            spawner.ParentCellX = cellX;
+            spawner.ParentCellY = cellY;
+            spawner.LevelOffset = reference.LevelOffset ?? 0;
+            spawner.IsDisabled = reference.InitiallyDisabled == true;
+            seeded++;
+        }
+
+        logger.LogInformation("Seeded {Count} of {Total} spawn points in {Dimension}", seeded, snapshot.SpawnPoints.Count, dimension.Id);
     }
 
     // Those the seed places in an area the dimension covers. The doors, containers and variables one acts on in another
