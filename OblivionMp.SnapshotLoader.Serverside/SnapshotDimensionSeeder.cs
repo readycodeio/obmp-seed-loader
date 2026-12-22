@@ -95,7 +95,7 @@ public sealed partial class SnapshotDimensionSeeder(
             if (!entitySeeder.TrySeed(reference, cellId, null, out var entity))
                 continue;
 
-            entities.MakeResident(entity, cellId);
+            entities.PlaceInCell(entity, cellId);
             seeded++;
         }
 
